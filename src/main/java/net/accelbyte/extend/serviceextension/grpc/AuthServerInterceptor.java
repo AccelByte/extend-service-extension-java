@@ -4,6 +4,7 @@ import com.google.protobuf.Descriptors;
 import io.grpc.*;
 import io.grpc.protobuf.ProtoMethodDescriptorSupplier;
 import lombok.extern.slf4j.Slf4j;
+import net.accelbyte.extend.serviceextension.observability.Obs;
 import net.accelbyte.sdk.core.AccelByteSDK;
 import net.accelbyte.sdk.core.validator.UserAuthContext;
 import org.lognet.springboot.grpc.GRpcGlobalInterceptor;
@@ -47,7 +48,6 @@ public class AuthServerInterceptor implements ServerInterceptor {
             return next.startCall(call, headers);
         }
 
-        log.info("AuthServerInterceptor::interceptCall start");
         try {
             final String authHeader = headers.get(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER));
 
@@ -62,7 +62,6 @@ public class AuthServerInterceptor implements ServerInterceptor {
             }
 
             final String authToken = authTypeToken[1];
-            log.debug("TOKEN: {}",authToken);
             MethodDescriptor<ReqT, RespT> methodDesc = call.getMethodDescriptor();
             Object methodSchemaDesc = methodDesc.getSchemaDescriptor();
             if (!(methodSchemaDesc instanceof ProtoMethodDescriptorSupplier)) {
@@ -79,9 +78,13 @@ public class AuthServerInterceptor implements ServerInterceptor {
                 throw new Exception("Auth token validation failed");
             }
         } catch (Exception e) {
-            log.info("Authorization error: " + e.getMessage());
-            log.error("Authorization error", e);
+            // A rejected token is an expected outcome, not a fault in the app.
+            Obs.recordClientError(log, e, "call not authorized");
             unAuthorizedCall(call, headers, e);
+
+            // The call is closed: return a listener that ignores the request, so the service
+            // method never runs for an unauthorized call.
+            return new ServerCall.Listener<>() {};
         }
 
         return next.startCall(call, headers);

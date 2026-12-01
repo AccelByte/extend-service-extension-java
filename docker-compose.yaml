@@ -16,11 +16,13 @@ services:
       - AB_CLIENT_SECRET=${AB_CLIENT_SECRET:?AB_CLIENT_SECRET is not set or empty}
       - AB_NAMESPACE=${AB_NAMESPACE:?AB_NAMESPACE is not set or empty}
       - BASE_PATH=${BASE_PATH:?BASE_PATH is not set or empty}
-      - OTEL_EXPORTER_ZIPKIN_ENDPOINT=http://host.docker.internal:9411/api/v2/spans
-      - OTEL_METRICS_EXPORTER=none
-      - OTEL_TRACES_EXPORTER=zipkin
-      - OTEL_PROPAGATORS=b3multi
-      - OTEL_SERVICE_NAME=ExtendServiceExtensionAppJava
+      - OTEL_SERVICE_NAME
+      # Tracing stays disabled until this is set to a reachable OTLP collector endpoint.
+      - OTEL_EXPORTER_OTLP_ENDPOINT
+      - OTEL_EXPORTER_OTLP_PROTOCOL
+      - DEPLOYMENT_ENVIRONMENT
+      - APP_VERSION
+      - LOG_LEVEL
       - PLUGIN_GRPC_SERVER_AUTH_ENABLED
       # - JAVA_OPTS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5006    # For debugging only
     extra_hosts:
