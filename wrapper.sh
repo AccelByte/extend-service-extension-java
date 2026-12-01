@@ -20,7 +20,11 @@ export OTEL_TRACES_SAMPLER="${OTEL_TRACES_SAMPLER:-parentbased_always_on}"
 export OTEL_EXPORTER_OTLP_PROTOCOL="${OTEL_EXPORTER_OTLP_PROTOCOL:-grpc}"
 export OTEL_METRICS_EXPORTER="${OTEL_METRICS_EXPORTER:-none}"
 export OTEL_LOGS_EXPORTER="${OTEL_LOGS_EXPORTER:-none}"
-if [ -z "$OTEL_EXPORTER_OTLP_ENDPOINT" ]; then
+# An OTLP endpoint means the collector accepts OTLP, so use it even when the platform still asks for
+# zipkin: the gateway exports OTLP to the same endpoint, and both halves of a trace land together.
+if [ -n "$OTEL_EXPORTER_OTLP_ENDPOINT" ]; then
+    export OTEL_TRACES_EXPORTER=otlp
+else
     export OTEL_TRACES_EXPORTER="${OTEL_TRACES_EXPORTER:-none}"
 fi
 
