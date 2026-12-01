@@ -8,22 +8,28 @@ import (
 	"context"
 	"net/http"
 
-	"google.golang.org/grpc"
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 
 	pb "extend-grpc-gateway/pkg/pb"
 )
 
 type Gateway struct {
-	mux *runtime.ServeMux
+	mux      *runtime.ServeMux
 	basePath string
 }
 
 func NewGateway(ctx context.Context, grpcServerEndpoint string, basePath string) (*Gateway, error) {
 	mux := runtime.NewServeMux()
-	
-	conn, err := grpc.DialContext(ctx, grpcServerEndpoint, grpc.WithInsecure(), grpc.WithUnaryInterceptor(otelgrpc.UnaryClientInterceptor()))
+
+	conn, err := grpc.NewClient(grpcServerEndpoint,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		// Carries the trace of the inbound REST request to the gRPC server, so the HTTP hop and
+		// the gRPC call are one trace.
+		grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -33,7 +39,7 @@ func NewGateway(ctx context.Context, grpcServerEndpoint string, basePath string)
 	}
 
 	return &Gateway{
-		mux: mux,
+		mux:      mux,
 		basePath: basePath,
 	}, nil
 }
