@@ -80,7 +80,7 @@ public class AuthServerInterceptor implements ServerInterceptor {
         } catch (Exception e) {
             // A rejected token is an expected outcome, not a fault in the app.
             Obs.recordClientError(log, e, "call not authorized");
-            unAuthorizedCall(call, headers, e);
+            unAuthorizedCall(call, e);
 
             // The call is closed: return a listener that ignores the request, so the service
             // method never runs for an unauthorized call.
@@ -90,9 +90,10 @@ public class AuthServerInterceptor implements ServerInterceptor {
         return next.startCall(call, headers);
     }
 
-    private <ReqT, RespT> void unAuthorizedCall(ServerCall<ReqT, RespT> call, Metadata headers, Exception e) {
+    private <ReqT, RespT> void unAuthorizedCall(ServerCall<ReqT, RespT> call, Exception e) {
         String reason = e.getLocalizedMessage();
         String message = "Call not authorized: [%s]".formatted(reason);
-        call.close(Status.UNAUTHENTICATED.withDescription(message).withCause(e), headers);
+        // Empty trailers: the request headers carry the caller's token and must not be sent back.
+        call.close(Status.UNAUTHENTICATED.withDescription(message).withCause(e), new Metadata());
     }
 }
