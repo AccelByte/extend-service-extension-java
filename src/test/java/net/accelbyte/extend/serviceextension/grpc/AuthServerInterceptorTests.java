@@ -6,6 +6,7 @@ package net.accelbyte.extend.serviceextension.grpc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -40,6 +41,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 public class AuthServerInterceptorTests {
 
     private static final String TOKEN = "eyJhbGciOiJSUzI1NiJ9.secret-token";
+    private static final Metadata.Key<String> AUTHORIZATION =
+            Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
 
     private final AtomicBoolean serviceCalled = new AtomicBoolean();
     private final Logger log = (Logger) LoggerFactory.getLogger(AuthServerInterceptor.class);
@@ -86,7 +89,7 @@ public class AuthServerInterceptorTests {
     @Test
     void anUnauthorizedCallNeverReachesTheService() {
         Metadata headers = new Metadata();
-        headers.put(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER), "Bearer " + TOKEN);
+        headers.put(AUTHORIZATION, "Bearer " + TOKEN);
         ServiceGrpc.ServiceBlockingStub stub = ServiceGrpc.newBlockingStub(channel)
                 .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(headers));
 
@@ -97,6 +100,9 @@ public class AuthServerInterceptorTests {
 
         assertEquals(Status.Code.UNAUTHENTICATED, error.getStatus().getCode());
         assertFalse(serviceCalled.get(), "the service method ran for an unauthorized call");
+        Metadata trailers = Status.trailersFromThrowable(error);
+        assertNull(trailers == null ? null : trailers.get(AUTHORIZATION),
+                "the caller's token was sent back in the trailers");
 
         long warnings = logs.list.stream().filter(e -> e.getLevel() == Level.WARN).count();
         long errors = logs.list.stream().filter(e -> e.getLevel() == Level.ERROR).count();
